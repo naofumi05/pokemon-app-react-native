@@ -1,50 +1,55 @@
-# Welcome to your Expo app 👋
+# React Native Pokedex
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Esta es una aplicación Pokédex completa construida con React Native, Expo y PokéAPI.
 
-## Get started
+## Características
 
-1. Install dependencies
+### Fase 1: MVP (Completado)
+- **Pantalla Principal**: Lista de Pokémon con paginación y búsqueda.
+- **Pantalla de Detalles**: 
+  - Información General (Estadísticas, Tipos, Descripción)
+  - Cadena Evolutiva (Navegación interactiva)
+  - Sistema de Favoritos (Persistencia con AsyncStorage)
+- **Pantalla de Favoritos**: Lista de tus Pokémon favoritos guardados.
 
+### Fase 2: Funcionalidades Core (Completado)
+- **Filtros por Tipo Múltiple**: Panel de filtros horizontal que permite seleccionar varios tipos (Unión).
+- **Paginación**: Sistema de paginación numerada (Anterior, 1, 2... Siguiente) con 20 items por página.
+- **UI Mejorada**: Cartas de Pokémon con efectos de brillo, sombra y animaciones al pulsar.
+- **Pestaña de Crianza (Breeding)**: Grupos de huevo, ratio de género, pasos de eclosión, etc.
+- **Pestaña de Movimientos**: Habilidades (con descripción) y movimientos por nivel.
+- **Comparación de Evoluciones**: Visualización de diferencias de stats entre la forma actual y la siguiente.
+- **Pantalla de Comparación**: Herramienta para comparar estadísticas base de dos Pokémon cualesquiera.
+
+### Fase 3: Datos Avanzados (Completado)
+- **Pestaña de Formas**: Visualización de formas alternativas (Mega, Gmax, Regionales) con navegación interactiva.
+- **Pestaña de Ubicaciones**: Lista de áreas donde se puede encontrar el Pokémon en los diferentes juegos.
+
+## Configuración
+
+1. Instalar dependencias:
    ```bash
    npm install
    ```
 
-2. Start the app
-
+2. Ejecutar la aplicación:
    ```bash
    npx expo start
    ```
 
-In the output, you'll find options to open the app in a
+## Stack Tecnológico
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+- React Native / Expo
+- Expo Router (Enrutamiento basado en archivos)
+- Axios (Peticiones API)
+- React Native Reanimated (Animaciones)
+- Async Storage (Persistencia de datos)
+- Expo Linear Gradient (UI)
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Estructura del Proyecto
 
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- `app/`: Pantallas y enrutamiento
+- `components/`: Componentes UI reutilizables
+- `services/`: Integración con API
+- `hooks/`: Hooks personalizados (useFavorites)
+- `constants/`: Tema y colores

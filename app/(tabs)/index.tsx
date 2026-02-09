@@ -1,98 +1,336 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import React, { useCallback, useEffect, useState } from 'react';
+import { FlatList, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FilterPanel } from '../../components/FilterPanel';
+import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { PaginationControls } from '../../components/PaginationControls';
+import { PokemonCard } from '../../components/PokemonCard';
+import { SearchBar } from '../../components/SearchBar';
+import { useDebounce } from '../../hooks/useDebounce';
+import { fetchPokemonDetailsForList, getAllPokemonLite, getPokemonByType, getPokemonList, PokemonBasic } from '../../services/pokeApi';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+const ITEMS_PER_PAGE = 20;
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const [pokemonList, setPokemonList] = useState<PokemonBasic[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTypes, setActiveTypes] = useState<string[]>([]);
+  const [allTypedPokemon, setAllTypedPokemon] = useState<any[]>([]);
+  const [allPokemonLite, setAllPokemonLite] = useState<any[]>([]);
+  const [filteredCount, setFilteredCount] = useState(0);
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  const insets = useSafeAreaInsets();
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
+
+  // Load initial data
+  useEffect(() => {
+    getAllPokemonLite().then(data => {
+      setAllPokemonLite(data);
+    });
+  }, []);
+
+  // Main Data Logic
+  useEffect(() => {
+    if (debouncedSearchQuery.trim()) {
+      handleSearch(debouncedSearchQuery);
+    } else {
+      // If no search, rely on type filters or default list
+      if (activeTypes.length > 0) {
+        // Already handled by handleTypeToggle logic updating allTypedPokemon? 
+        // We need to ensure we reload when search is cleared
+        loadPokemon(1, activeTypes, allTypedPokemon);
+      } else {
+        loadPokemon(1, []);
+      }
+    }
+  }, [debouncedSearchQuery, activeTypes, allTypedPokemon]); // Dependency on allTypedPokemon might cause loops if not careful
+
+  // Avoid double calling on type change by separating concerns
+  // When activeTypes changes, we update allTypedPokemon, then loadPokemon is called.
+  // But search overrides everything.
+
+  const loadPokemon = useCallback(async (page: number, types: string[] = [], typedList: any[] = []) => {
+    setLoading(true);
+    try {
+      let newPokemon: PokemonBasic[] = [];
+      let totalCount = 1302;
+
+      if (types.length > 0) {
+        const listToUse = typedList.length > 0 ? typedList : allTypedPokemon;
+        totalCount = listToUse.length;
+        setTotalPages(Math.ceil(totalCount / ITEMS_PER_PAGE));
+        setFilteredCount(totalCount);
+
+        const start = (page - 1) * ITEMS_PER_PAGE;
+        const end = start + ITEMS_PER_PAGE;
+        const slice = listToUse.slice(start, end);
+
+        if (slice.length > 0) {
+          newPokemon = await fetchPokemonDetailsForList(slice);
+        }
+      } else {
+        totalCount = 1025;
+        setTotalPages(Math.ceil(totalCount / ITEMS_PER_PAGE));
+        setFilteredCount(totalCount);
+
+        const offset = (page - 1) * ITEMS_PER_PAGE;
+        newPokemon = await getPokemonList(ITEMS_PER_PAGE, offset);
+      }
+
+      setPokemonList(newPokemon);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  }, [allTypedPokemon]);
+
+  const handleSearch = async (query: string) => {
+    const cleanQuery = query.toLowerCase().trim();
+    if (!cleanQuery) return;
+
+    setLoading(true);
+    try {
+      // Search by Name or ID
+      const matches = allPokemonLite.filter((p: any) => {
+        const id = p.url.split('/')[6];
+        return p.name.includes(cleanQuery) || id === cleanQuery;
+      });
+
+      setFilteredCount(matches.length);
+
+      if (matches.length === 0) {
+        setPokemonList([]);
+        setTotalPages(0);
+      } else {
+        // Pagination for search results
+        // We use 'allTypedPokemon' state to store search results temporarily to reuse pagination logic
+        // This is a bit of a hack to reuse the state variable, but effective for this size
+        // Ideally we'd have 'currentDataSource' state.
+
+        // Wait, if we setAllTypedPokemon here, it might trigger the useEffect above?
+        // Let's separate the logic.
+
+        const total = matches.length;
+        setTotalPages(Math.ceil(total / ITEMS_PER_PAGE));
+        setCurrentPage(1); // Reset to page 1
+
+        const topMatches = matches.slice(0, ITEMS_PER_PAGE);
+        const details = await fetchPokemonDetailsForList(topMatches);
+        setPokemonList(details);
+      }
+    } catch (error) {
+      console.error(error);
+      setPokemonList([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleTypeToggle = async (type: string) => {
+    // Clear search when filtering by type
+    if (searchQuery) setSearchQuery('');
+
+    let newTypes;
+    if (activeTypes.includes(type)) {
+      newTypes = activeTypes.filter(t => t !== type);
+    } else {
+      newTypes = [...activeTypes, type];
+    }
+
+    setActiveTypes(newTypes);
+    setCurrentPage(1);
+    setPokemonList([]);
+
+    if (newTypes.length > 0) {
+      setLoading(true);
+      try {
+        const promises = newTypes.map(t => getPokemonByType(t));
+        const results = await Promise.all(promises);
+        const combined = results.flat();
+        const uniqueMap = new Map();
+        combined.forEach(p => {
+          if (!uniqueMap.has(p.name)) {
+            uniqueMap.set(p.name, p);
+          }
+        });
+        const uniqueList = Array.from(uniqueMap.values());
+        setAllTypedPokemon(uniqueList);
+        // loadPokemon will be called by useEffect? No, useEffect depends on debouncedSearchQuery
+        // We should call it manually here or have a separate effect for activeTypes
+        await loadPokemon(1, newTypes, uniqueList);
+      } catch (error) {
+        console.error(error);
+        setLoading(false);
+      }
+    } else {
+      setAllTypedPokemon([]);
+      loadPokemon(1, []);
+    }
+  };
+
+  const handleClearTypes = () => {
+    setActiveTypes([]);
+    setAllTypedPokemon([]);
+    setCurrentPage(1);
+    loadPokemon(1, []);
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+
+    if (debouncedSearchQuery.trim()) {
+      // Pagination for search
+      const cleanQuery = debouncedSearchQuery.toLowerCase().trim();
+      const matches = allPokemonLite.filter((p: any) => {
+        const id = p.url.split('/')[6];
+        return p.name.includes(cleanQuery) || id === cleanQuery;
+      });
+
+      const start = (page - 1) * ITEMS_PER_PAGE;
+      const end = start + ITEMS_PER_PAGE;
+      const slice = matches.slice(start, end);
+
+      setLoading(true);
+      fetchPokemonDetailsForList(slice).then(res => {
+        setPokemonList(res);
+        setLoading(false);
+      });
+    } else {
+      loadPokemon(page, activeTypes);
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" />
+
+      <LinearGradient
+        colors={['#EF5350', '#D32F2F']}
+        style={[styles.headerGradient, { paddingTop: insets.top }]}
+      >
+        <View style={styles.headerContent}>
+          <Text style={styles.title}>Pokédex</Text>
+        </View>
+      </LinearGradient>
+
+      <View style={styles.contentContainer}>
+        <SearchBar
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          onSearch={() => { }} // Handled by debounce
+        />
+
+        {debouncedSearchQuery.trim().length > 0 && (
+          <View style={styles.resultsBar}>
+            <Text style={styles.resultsText}>
+              {filteredCount} resultados para "{debouncedSearchQuery}"
+            </Text>
+          </View>
+        )}
+
+        {!debouncedSearchQuery && (
+          <FilterPanel
+            activeTypes={activeTypes}
+            onToggleType={handleTypeToggle}
+            onClear={handleClearTypes}
+          />
+        )}
+
+        {loading ? (
+          <View style={styles.center}>
+            <LoadingSpinner />
+          </View>
+        ) : (
+          <FlatList
+            data={pokemonList}
+            renderItem={({ item, index }) => <PokemonCard pokemon={item} index={index} />}
+            keyExtractor={(item) => item.id.toString()}
+            numColumns={2}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+            columnWrapperStyle={styles.columnWrapper}
+            ListFooterComponent={
+              totalPages > 1 ? (
+                <PaginationControls
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  onPageChange={handlePageChange}
+                />
+              ) : null
+            }
+            ListEmptyComponent={
+              !loading && (
+                <View style={styles.center}>
+                  <Text style={styles.emptyText}>No se encontraron Pokémon</Text>
+                </View>
+              )
+            }
+          />
+        )}
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  container: {
+    flex: 1,
+    backgroundColor: '#FAFAFA',
+  },
+  headerGradient: {
+    paddingBottom: 20,
+    borderBottomLeftRadius: 30,
+    borderBottomRightRadius: 30,
+    elevation: 5,
+    zIndex: 10,
+  },
+  headerContent: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+  },
+  title: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: '#FFF',
+    textShadowColor: 'rgba(0,0,0,0.2)',
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 2,
+  },
+  contentContainer: {
+    flex: 1,
+    marginTop: -20,
+  },
+  listContent: {
+    paddingHorizontal: 10,
+    paddingBottom: 20,
+    paddingTop: 10,
+  },
+  columnWrapper: {
+    justifyContent: 'space-between',
+  },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 8,
+    padding: 20,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  resultsBar: {
+    paddingHorizontal: 20,
+    paddingBottom: 10,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  resultsText: {
+    color: '#666',
+    fontSize: 14,
+    fontStyle: 'italic',
+  },
+  emptyText: {
+    fontSize: 18,
+    color: '#999',
+    marginTop: 50,
   },
 });
